@@ -1072,6 +1072,19 @@
         });
       }
 
+      function appendEntryTimestamp(container, entry) {
+        const timestamp = typeof entry.updatedAt === "number" ? entry.updatedAt : entry.createdAt;
+        if (typeof timestamp !== "number") {
+          return;
+        }
+
+        const time = document.createElement("time");
+        time.className = "added-at";
+        time.dateTime = new Date(timestamp).toISOString();
+        time.textContent = `${typeof entry.updatedAt === "number" ? "Edited" : "Added"} ${formatTime(timestamp)}`;
+        container.append(time);
+      }
+
       async function refreshNotes() {
         try {
           const notes = await fetchNotes();
@@ -1337,6 +1350,7 @@
             star.textContent = "✦";
             const text = document.createElement("p");
             text.textContent = entry.text;
+            appendEntryTimestamp(text, entry);
             const actions = document.createElement("div");
             actions.className = "item-actions";
             const edit = document.createElement("button");
@@ -1347,8 +1361,9 @@
               beginEditing(item, entry, async (updatedText) => {
                 await api(`adored/${entry.id}`, {
                   method: "PATCH",
-                  body: JSON.stringify({ text: updatedText }),
+                  body: JSON.stringify({ text: updatedText, updatedAt: { ".sv": "timestamp" } }),
                 });
+                entry.updatedAt = Date.now();
               }, () => renderAdored());
             });
             const remove = document.createElement("button");
@@ -1436,6 +1451,7 @@
             star.textContent = "✦";
             const text = document.createElement("p");
             text.textContent = entry.text;
+            appendEntryTimestamp(text, entry);
             const actions = document.createElement("div");
             actions.className = "item-actions";
             const edit = document.createElement("button");
@@ -1446,8 +1462,9 @@
               beginEditing(item, entry, async (updatedText) => {
                 await api(`wanted/${entry.id}`, {
                   method: "PATCH",
-                  body: JSON.stringify({ text: updatedText }),
+                  body: JSON.stringify({ text: updatedText, updatedAt: { ".sv": "timestamp" } }),
                 });
+                entry.updatedAt = Date.now();
               }, () => renderWanted());
             });
             const remove = document.createElement("button");

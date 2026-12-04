@@ -189,6 +189,12 @@
       .observation p {
         margin: 0;
         font-size: 16px;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
+
+      .observation > div:not(.item-actions) {
+        min-width: 0;
       }
 
       .added-at {
@@ -222,6 +228,7 @@
       .item-action:focus-visible,
       button:focus-visible,
       input:focus-visible,
+      textarea:focus-visible,
       a:focus-visible {
         outline: 2px solid var(--violet);
         outline-offset: 3px;
@@ -234,6 +241,10 @@
         border-radius: 6px;
         background: rgba(5, 5, 12, 0.75);
         color: var(--ink);
+        font: inherit;
+        line-height: 1.5;
+        max-height: 50vh;
+        resize: none;
       }
 
       .add-card {
@@ -259,8 +270,13 @@
         gap: 10px;
       }
 
-      .add-form input {
+      .add-form input,
+      .add-form textarea {
         min-width: 0;
+        max-height: 50vh;
+        font: inherit;
+        line-height: 1.5;
+        resize: none;
         flex: 1;
         padding: 12px 14px;
         border: 1px solid rgba(210, 194, 255, 0.24);
@@ -269,7 +285,8 @@
         color: var(--ink);
       }
 
-      .add-form input::placeholder {
+      .add-form input::placeholder,
+      .add-form textarea::placeholder {
         color: #77748b;
       }
 
@@ -684,15 +701,15 @@
         <p>Keep a note of a new thing you notice.</p>
         <form class="add-form" id="add-form">
           <label for="new-observation" class="sr-only">Something else that feels in sync</label>
-          <input
+          <textarea
             id="new-observation"
             name="observation"
-            type="text"
-            maxlength="180"
+            maxlength="2000"
+            rows="1"
             placeholder="..."
             autocomplete="off"
             required
-          />
+          ></textarea>
           <button type="submit">Add</button>
         </form>
         <p class="status" id="status" role="status" aria-live="polite"></p>
@@ -715,7 +732,7 @@
           <ul class="observations cal-events" id="cal-events"></ul>
           <form class="add-form" id="cal-form">
             <label for="cal-input" class="sr-only">Something significant that happened on this day</label>
-            <input id="cal-input" type="text" maxlength="180" placeholder="What happened on this day?" autocomplete="off" required />
+            <textarea id="cal-input" maxlength="2000" rows="1" placeholder="What happened on this day?" autocomplete="off" required></textarea>
             <button type="submit">Add</button>
           </form>
           <p class="status" id="cal-status" role="status" aria-live="polite"></p>
@@ -733,7 +750,7 @@
           <h2 id="adored-add-title">Add more</h2>
           <form class="add-form" id="adored-form">
             <label for="adored-input" class="sr-only">Something adored</label>
-            <input id="adored-input" type="text" maxlength="180" placeholder="..." autocomplete="off" required />
+            <textarea id="adored-input" maxlength="2000" rows="1" placeholder="..." autocomplete="off" required></textarea>
             <button type="submit">Add</button>
           </form>
           <p class="status" id="adored-status" role="status" aria-live="polite"></p>
@@ -751,7 +768,7 @@
           <h2 id="wanted-add-title">Add more</h2>
           <form class="add-form" id="wanted-form">
             <label for="wanted-input" class="sr-only">Something wanted</label>
-            <input id="wanted-input" type="text" maxlength="180" placeholder="..." autocomplete="off" required />
+            <textarea id="wanted-input" maxlength="2000" rows="1" placeholder="..." autocomplete="off" required></textarea>
             <button type="submit">Add</button>
           </form>
           <p class="status" id="wanted-status" role="status" aria-live="polite"></p>
@@ -1003,10 +1020,10 @@
 
       function beginEditing(item, note, saveNote, renderActions) {
         const text = item.querySelector("p");
-        const input = document.createElement("input");
+        const input = document.createElement("textarea");
         input.className = "observation-edit-input";
-        input.type = "text";
-        input.maxLength = 180;
+        input.maxLength = 2000;
+        input.rows = 1;
         input.value = note.text;
         input.setAttribute("aria-label", `Edit note: ${note.text}`);
         text.replaceWith(input);
@@ -1052,8 +1069,10 @@
           renderActions();
         });
 
+        autoGrow(input);
         input.addEventListener("keydown", (event) => {
-          if (event.key === "Enter") {
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
             save.click();
           } else if (event.key === "Escape") {
             cancel.click();
@@ -1063,7 +1082,32 @@
         actions.append(save, cancel);
         item.querySelector(".item-actions")?.replaceWith(actions);
         input.focus();
+        autoGrow(input);
       }
+
+      // Textareas grow with their content; Enter submits, Shift+Enter adds a line break.
+      function autoGrow(field) {
+        const resize = () => {
+          if (!field.offsetParent) {
+            return; // hidden tab: no layout yet
+          }
+          field.style.height = "auto";
+          field.style.height = `${field.scrollHeight + 2}px`;
+        };
+        field.addEventListener("input", resize);
+        resize();
+        return resize;
+      }
+
+      document.querySelectorAll(".add-form textarea").forEach((field) => {
+        autoGrow(field);
+        field.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+            event.preventDefault();
+            field.form.requestSubmit();
+          }
+        });
+      });
 
       function formatTime(ms) {
         return new Date(ms).toLocaleString(undefined, {
@@ -1244,6 +1288,7 @@
           renderSavedNotes();
           updateCount();
           input.value = "";
+          input.dispatchEvent(new Event("input"));
           announce("Added to the list.");
         } catch {
           announce("Could not save the note. It was not added; try again.");
@@ -1402,6 +1447,7 @@
             const created = await api(`adored/${result.name}`);
             adored.push({ id: result.name, ...created });
             adoredInput.value = "";
+            adoredInput.dispatchEvent(new Event("input"));
             renderAdored();
             adoredSay("Added.");
           } catch {
@@ -1505,6 +1551,7 @@
             const created = await api(`wanted/${result.name}`);
             wanted.push({ id: result.name, ...created });
             wantedInput.value = "";
+            wantedInput.dispatchEvent(new Event("input"));
             renderWanted();
             wantedSay("Added.");
           } catch {
@@ -1671,6 +1718,7 @@
             const created = await api(`events/${result.name}`);
             events.push({ id: result.name, ...created });
             calInput.value = "";
+            calInput.dispatchEvent(new Event("input"));
             render();
             say("Added to the calendar.");
           } catch {

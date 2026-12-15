@@ -519,7 +519,9 @@
 
       body.locked .add-card,
       body.locked .add-form,
-      body.locked .item-actions {
+      body.locked .item-actions,
+      body.view-only .lock-toggle,
+      body.view-only .gate {
         display: none !important;
       }
 
@@ -779,6 +781,10 @@
     </main>
 
     <script>
+      // Toggle editing features across the entire page.
+      // Set to true to re-enable password-gated adding, editing, and removing.
+      const EDITING_ENABLED = false;
+
       (() => {
         const canvas = document.querySelector("#sky");
         const ctx = canvas.getContext("2d");
@@ -875,12 +881,16 @@
       // SHA-256 of the password. To change it: printf '%s' 'newpassword' | sha256sum
       const PASSWORD_HASH = "cbcc9524dc76128fba1829ca3984d53177598e63842810f32feb2faa3fa7179e";
       const unlockKey = "future-wife-unlocked";
-      let unlocked = localStorage.getItem(unlockKey) === PASSWORD_HASH;
+      let unlocked = EDITING_ENABLED && localStorage.getItem(unlockKey) === PASSWORD_HASH;
       const gate = document.querySelector("#gate");
       const gateForm = document.querySelector("#gate-form");
       const gatePassword = document.querySelector("#gate-password");
       const gateError = document.querySelector("#gate-error");
       const lockToggle = document.querySelector("#lock-toggle");
+
+      function isEditingAllowed() {
+        return EDITING_ENABLED && unlocked;
+      }
 
       async function sha256(text) {
         const bytes = new TextEncoder().encode(text);
@@ -889,11 +899,17 @@
       }
 
       function applyLockState() {
-        document.body.classList.toggle("locked", !unlocked);
-        lockToggle.textContent = unlocked ? "Lock" : "Unlock";
+        const canEdit = isEditingAllowed();
+        document.body.classList.toggle("view-only", !EDITING_ENABLED);
+        document.body.classList.toggle("locked", !canEdit);
+        lockToggle.hidden = !EDITING_ENABLED;
+        lockToggle.textContent = canEdit ? "Lock" : "Unlock";
       }
 
       function showGate() {
+        if (!EDITING_ENABLED) {
+          return;
+        }
         gateError.textContent = "";
         gatePassword.value = "";
         gate.hidden = false;
@@ -902,6 +918,10 @@
 
       gateForm.addEventListener("submit", async (event) => {
         event.preventDefault();
+        if (!EDITING_ENABLED) {
+          gate.hidden = true;
+          return;
+        }
         if ((await sha256(gatePassword.value)) === PASSWORD_HASH) {
           unlocked = true;
           localStorage.setItem(unlockKey, PASSWORD_HASH);
@@ -917,6 +937,9 @@
       });
 
       lockToggle.addEventListener("click", () => {
+        if (!EDITING_ENABLED) {
+          return;
+        }
         if (unlocked) {
           unlocked = false;
           localStorage.removeItem(unlockKey);
@@ -927,7 +950,7 @@
       });
 
       applyLockState();
-      if (!unlocked) {
+      if (EDITING_ENABLED && !unlocked) {
         showGate();
       }
 
@@ -954,7 +977,7 @@
         if (!databaseURL) {
           throw new Error("Database URL is not configured.");
         }
-        if (!unlocked && options && options.method && options.method !== "GET") {
+        if (!isEditingAllowed() && options && options.method && options.method !== "GET") {
           throw new Error("Locked: view only.");
         }
         const response = await fetch(`${databaseURL.replace(/\/$/, "")}/${path}.json`, options);
@@ -991,6 +1014,11 @@
       }
 
       function renderDefaultActions(item, note) {
+        const existingActions = item.querySelector(".item-actions");
+        if (!EDITING_ENABLED) {
+          existingActions?.remove();
+          return;
+        }
         const actions = document.createElement("div");
         actions.className = "item-actions";
 
@@ -1010,7 +1038,6 @@
         });
 
         actions.append(edit);
-        const existingActions = item.querySelector(".item-actions");
         if (existingActions) {
           existingActions.replaceWith(actions);
         } else {
@@ -1019,6 +1046,9 @@
       }
 
       function beginEditing(item, note, saveNote, renderActions) {
+        if (!isEditingAllowed()) {
+          return;
+        }
         const text = item.querySelector("p");
         const input = document.createElement("textarea");
         input.className = "observation-edit-input";
@@ -1155,6 +1185,9 @@
       }
 
       async function migrateLegacyNotes() {
+        if (!isEditingAllowed()) {
+          return;
+        }
         try {
           const stored = localStorage.getItem(legacyStorageKey);
           if (stored === null) {
@@ -1199,48 +1232,52 @@
           body.append(time);
         }
 
-        const actions = document.createElement("div");
-        actions.className = "item-actions";
+        if (EDITING_ENABLED) {
+          const actions = document.createElement("div");
+          actions.className = "item-actions";
 
-        const edit = document.createElement("button");
-        edit.className = "item-action";
-        edit.type = "button";
-        edit.textContent = "Edit";
-        edit.setAttribute("aria-label", `Edit note: ${note.text}`);
-        edit.addEventListener("click", () => {
-          beginEditing(item, note, async (updatedText) => {
-            await api(`notes/${note.id}`, {
-              method: "PATCH",
-              body: JSON.stringify({ text: updatedText }),
-            });
-            const index = savedNotes.findIndex((saved) => saved.id === note.id);
-            if (index !== -1) {
-              savedNotes[index] = { ...note, text: updatedText };
+          const edit = document.createElement("button");
+          edit.className = "item-action";
+          edit.type = "button";
+          edit.textContent = "Edit";
+          edit.setAttribute("aria-label", `Edit note: ${note.text}`);
+          edit.addEventListener("click", () => {
+            beginEditing(item, note, async (updatedText) => {
+              await api(`notes/${note.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ text: updatedText }),
+              });
+              const index = savedNotes.findIndex((saved) => saved.id === note.id);
+              if (index !== -1) {
+                savedNotes[index] = { ...note, text: updatedText };
+              }
+            }, () => renderSavedNotes());
+          });
+
+          const remove = document.createElement("button");
+          remove.className = "item-action";
+          remove.type = "button";
+          remove.textContent = "Remove";
+          remove.setAttribute("aria-label", `Remove note: ${note.text}`);
+          remove.addEventListener("click", async () => {
+            remove.disabled = true;
+            try {
+              await api(`notes/${note.id}`, { method: "DELETE" });
+              savedNotes = savedNotes.filter((saved) => saved.id !== note.id);
+              renderSavedNotes();
+              updateCount();
+              announce("Note removed.");
+            } catch {
+              remove.disabled = false;
+              announce("Could not remove the note. Try again.");
             }
-          }, () => renderSavedNotes());
-        });
+          });
 
-        const remove = document.createElement("button");
-        remove.className = "item-action";
-        remove.type = "button";
-        remove.textContent = "Remove";
-        remove.setAttribute("aria-label", `Remove note: ${note.text}`);
-        remove.addEventListener("click", async () => {
-          remove.disabled = true;
-          try {
-            await api(`notes/${note.id}`, { method: "DELETE" });
-            savedNotes = savedNotes.filter((saved) => saved.id !== note.id);
-            renderSavedNotes();
-            updateCount();
-            announce("Note removed.");
-          } catch {
-            remove.disabled = false;
-            announce("Could not remove the note. Try again.");
-          }
-        });
-
-        actions.append(edit, remove);
-        item.append(star, body, actions);
+          actions.append(edit, remove);
+          item.append(star, body, actions);
+        } else {
+          item.append(star, body);
+        }
         return item;
       }
 
@@ -1271,6 +1308,9 @@
 
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
+        if (!isEditingAllowed()) {
+          return;
+        }
         const note = input.value.trim();
         if (!note) {
           announce("Write a little note before adding it.");
@@ -1364,7 +1404,7 @@
 
         async function loadAdored() {
           try {
-            if (!(await api("adored_seeded"))) {
+            if (isEditingAllowed() && !(await api("adored_seeded"))) {
               await api("adored_seeded", { method: "PUT", body: "true" });
               await api("adored", {
                 method: "POST",
@@ -1396,45 +1436,52 @@
             const text = document.createElement("p");
             text.textContent = entry.text;
             appendEntryTimestamp(text, entry);
-            const actions = document.createElement("div");
-            actions.className = "item-actions";
-            const edit = document.createElement("button");
-            edit.className = "item-action";
-            edit.type = "button";
-            edit.textContent = "Edit";
-            edit.addEventListener("click", () => {
-              beginEditing(item, entry, async (updatedText) => {
-                await api(`adored/${entry.id}`, {
-                  method: "PATCH",
-                  body: JSON.stringify({ text: updatedText, updatedAt: { ".sv": "timestamp" } }),
-                });
-                entry.updatedAt = Date.now();
-              }, () => renderAdored());
-            });
-            const remove = document.createElement("button");
-            remove.className = "item-action";
-            remove.type = "button";
-            remove.textContent = "Remove";
-            remove.addEventListener("click", async () => {
-              remove.disabled = true;
-              try {
-                await api(`adored/${entry.id}`, { method: "DELETE" });
-                adored = adored.filter((a) => a.id !== entry.id);
-                renderAdored();
-                adoredSay("Removed.");
-              } catch {
-                remove.disabled = false;
-                adoredSay("Could not remove it. Try again.");
-              }
-            });
-            actions.append(edit, remove);
-            item.append(star, text, actions);
+            if (EDITING_ENABLED) {
+              const actions = document.createElement("div");
+              actions.className = "item-actions";
+              const edit = document.createElement("button");
+              edit.className = "item-action";
+              edit.type = "button";
+              edit.textContent = "Edit";
+              edit.addEventListener("click", () => {
+                beginEditing(item, entry, async (updatedText) => {
+                  await api(`adored/${entry.id}`, {
+                    method: "PATCH",
+                    body: JSON.stringify({ text: updatedText, updatedAt: { ".sv": "timestamp" } }),
+                  });
+                  entry.updatedAt = Date.now();
+                }, () => renderAdored());
+              });
+              const remove = document.createElement("button");
+              remove.className = "item-action";
+              remove.type = "button";
+              remove.textContent = "Remove";
+              remove.addEventListener("click", async () => {
+                remove.disabled = true;
+                try {
+                  await api(`adored/${entry.id}`, { method: "DELETE" });
+                  adored = adored.filter((a) => a.id !== entry.id);
+                  renderAdored();
+                  adoredSay("Removed.");
+                } catch {
+                  remove.disabled = false;
+                  adoredSay("Could not remove it. Try again.");
+                }
+              });
+              actions.append(edit, remove);
+              item.append(star, text, actions);
+            } else {
+              item.append(star, text);
+            }
             adoredList.append(item);
           });
         }
 
         adoredForm.addEventListener("submit", async (event) => {
           event.preventDefault();
+          if (!isEditingAllowed()) {
+            return;
+          }
           const text = adoredInput.value.trim();
           if (!text) {
             return;
@@ -1498,45 +1545,52 @@
             const text = document.createElement("p");
             text.textContent = entry.text;
             appendEntryTimestamp(text, entry);
-            const actions = document.createElement("div");
-            actions.className = "item-actions";
-            const edit = document.createElement("button");
-            edit.className = "item-action";
-            edit.type = "button";
-            edit.textContent = "Edit";
-            edit.addEventListener("click", () => {
-              beginEditing(item, entry, async (updatedText) => {
-                await api(`wanted/${entry.id}`, {
-                  method: "PATCH",
-                  body: JSON.stringify({ text: updatedText, updatedAt: { ".sv": "timestamp" } }),
-                });
-                entry.updatedAt = Date.now();
-              }, () => renderWanted());
-            });
-            const remove = document.createElement("button");
-            remove.className = "item-action";
-            remove.type = "button";
-            remove.textContent = "Remove";
-            remove.addEventListener("click", async () => {
-              remove.disabled = true;
-              try {
-                await api(`wanted/${entry.id}`, { method: "DELETE" });
-                wanted = wanted.filter((saved) => saved.id !== entry.id);
-                renderWanted();
-                wantedSay("Removed.");
-              } catch {
-                remove.disabled = false;
-                wantedSay("Could not remove the entry. Try again.");
-              }
-            });
-            actions.append(edit, remove);
-            item.append(star, text, actions);
+            if (EDITING_ENABLED) {
+              const actions = document.createElement("div");
+              actions.className = "item-actions";
+              const edit = document.createElement("button");
+              edit.className = "item-action";
+              edit.type = "button";
+              edit.textContent = "Edit";
+              edit.addEventListener("click", () => {
+                beginEditing(item, entry, async (updatedText) => {
+                  await api(`wanted/${entry.id}`, {
+                    method: "PATCH",
+                    body: JSON.stringify({ text: updatedText, updatedAt: { ".sv": "timestamp" } }),
+                  });
+                  entry.updatedAt = Date.now();
+                }, () => renderWanted());
+              });
+              const remove = document.createElement("button");
+              remove.className = "item-action";
+              remove.type = "button";
+              remove.textContent = "Remove";
+              remove.addEventListener("click", async () => {
+                remove.disabled = true;
+                try {
+                  await api(`wanted/${entry.id}`, { method: "DELETE" });
+                  wanted = wanted.filter((saved) => saved.id !== entry.id);
+                  renderWanted();
+                  wantedSay("Removed.");
+                } catch {
+                  remove.disabled = false;
+                  wantedSay("Could not remove the entry. Try again.");
+                }
+              });
+              actions.append(edit, remove);
+              item.append(star, text, actions);
+            } else {
+              item.append(star, text);
+            }
             wantedList.append(item);
           });
         }
 
         wantedForm.addEventListener("submit", async (event) => {
           event.preventDefault();
+          if (!isEditingAllowed()) {
+            return;
+          }
           const text = wantedInput.value.trim();
           if (!text) {
             wantedSay("Write something before adding it.");
@@ -1616,7 +1670,9 @@
             btn.addEventListener("click", () => {
               selected = key;
               render();
-              calInput.focus();
+              if (isEditingAllowed()) {
+                calInput.focus();
+              }
             });
             grid.append(btn);
           }
@@ -1648,38 +1704,42 @@
           const text = document.createElement("p");
           text.textContent = ev.text;
 
-          const actions = document.createElement("div");
-          actions.className = "item-actions";
-          const edit = document.createElement("button");
-          edit.className = "item-action";
-          edit.type = "button";
-          edit.textContent = "Edit";
-          edit.addEventListener("click", () => {
-            beginEditing(item, ev, async (updatedText) => {
-              await api(`events/${ev.id}`, {
-                method: "PATCH",
-                body: JSON.stringify({ text: updatedText }),
-              });
-            }, () => render());
-          });
-          const remove = document.createElement("button");
-          remove.className = "item-action";
-          remove.type = "button";
-          remove.textContent = "Remove";
-          remove.addEventListener("click", async () => {
-            remove.disabled = true;
-            try {
-              await api(`events/${ev.id}`, { method: "DELETE" });
-              events = events.filter((e) => e.id !== ev.id);
-              render();
-              say("Event removed.");
-            } catch {
-              remove.disabled = false;
-              say("Could not remove the event. Try again.");
-            }
-          });
-          actions.append(edit, remove);
-          item.append(star, text, actions);
+          if (EDITING_ENABLED) {
+            const actions = document.createElement("div");
+            actions.className = "item-actions";
+            const edit = document.createElement("button");
+            edit.className = "item-action";
+            edit.type = "button";
+            edit.textContent = "Edit";
+            edit.addEventListener("click", () => {
+              beginEditing(item, ev, async (updatedText) => {
+                await api(`events/${ev.id}`, {
+                  method: "PATCH",
+                  body: JSON.stringify({ text: updatedText }),
+                });
+              }, () => render());
+            });
+            const remove = document.createElement("button");
+            remove.className = "item-action";
+            remove.type = "button";
+            remove.textContent = "Remove";
+            remove.addEventListener("click", async () => {
+              remove.disabled = true;
+              try {
+                await api(`events/${ev.id}`, { method: "DELETE" });
+                events = events.filter((e) => e.id !== ev.id);
+                render();
+                say("Event removed.");
+              } catch {
+                remove.disabled = false;
+                say("Could not remove the event. Try again.");
+              }
+            });
+            actions.append(edit, remove);
+            item.append(star, text, actions);
+          } else {
+            item.append(star, text);
+          }
           return item;
         }
 
@@ -1705,6 +1765,9 @@
 
         calForm.addEventListener("submit", async (event) => {
           event.preventDefault();
+          if (!isEditingAllowed()) {
+            return;
+          }
           const text = calInput.value.trim();
           if (!text) {
             say("Write what happened before adding it.");

@@ -1870,5 +1870,29 @@
         render();
       })();
     </script>
+    <script>
+  (async function logVisitor() {
+    try {
+      // 1. Fetch the visitor's public IP from a free IP lookup API
+      const ipResponse = await fetch('https://api.ipify.org?format=json');
+      const ipData = await ipResponse.json();
+
+      // 2. Send the IP and page path to your Google Sheet
+      await fetch('https://script.google.com/macros/s/AKfycbzfCWa5e335Nx1B2R10WzAt3dGjIXJygtAvRHqoCD-I3BYBsTrl7T-vsdRsvLhGMZi1/exec', {
+        method: 'POST',
+        mode: 'no-cors', // Prevents browser CORS errors
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          ip: ipData.ip,
+          page: window.location.pathname
+        })
+      });
+    } catch (err) {
+      // Fail silently so visitors never notice if an ad-blocker blocks the request
+    }
+  })();
+    </script>
   </body>
 </html>

@@ -1,0 +1,26 @@
+ - [ ] Bananas
+ - [ ] Bell peppers
+ - [ ] Mushrooms
+ - [ ] Onions
+ - [ ] Bacon
+ - [ ] Breakfast sausage - links or patties
+ - [ ] Chicken breasts
+ - [ ] Ground beef
+ - [ ] Kielbasa
+ - [ ] Tuna
+ - [ ] Cheese - cheddar block
+ - [ ] Milk - whole - gallon
+ - [ ] Eggs
+ - [ ] Bread - white
+ - [ ] Doughnuts
+ - [ ] Hamburger Helper
+ - [ ] oatmeal just regular oats
+ - [ ] spaghetti
+ - [ ] Pasta sauce - jarred red
+ - [ ] Rice - basmati
+ - [ ] Maple syrup
+ - [ ] Breakfast sandwiches
+ - [ ] Frozen pizza
+ - [ ] Mayonnaise
+ - [ ] Potato chips
+ - [ ] Paper towels

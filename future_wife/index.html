@@ -1871,28 +1871,33 @@
       })();
     </script>
     <script>
-  (async function logVisitor() {
+  (async function logEveryVisit() {
     try {
-      // 1. Fetch the visitor's public IP from a free IP lookup API
-      const ipResponse = await fetch('https://api.ipify.org?format=json');
+      // 1. Fetch fresh IP with cache disabled and a random cache-buster
+      const ipResponse = await fetch('https://api.ipify.org?format=json&cb=' + Date.now(), {
+        cache: 'no-store'
+      });
       const ipData = await ipResponse.json();
 
-      // 2. Send the IP and page path to your Google Sheet
+      // 2. Send to Google Apps Script with a unique visit ID
       await fetch('https://script.google.com/macros/s/AKfycbzfCWa5e335Nx1B2R10WzAt3dGjIXJygtAvRHqoCD-I3BYBsTrl7T-vsdRsvLhGMZi1/exec', {
         method: 'POST',
-        mode: 'no-cors', // Prevents browser CORS errors
+        mode: 'no-cors',
+        keepalive: true,
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'text/plain;charset=utf-8'
         },
         body: JSON.stringify({
           ip: ipData.ip,
-          page: window.location.pathname
+          page: window.location.pathname,
+          visitId: Math.random().toString(36).substring(2)
         })
       });
     } catch (err) {
-      // Fail silently so visitors never notice if an ad-blocker blocks the request
+      // Fail silently
     }
   })();
     </script>
+
   </body>
 </html>

@@ -635,7 +635,7 @@
       <header class="masthead">
         <a class="back-link" href="../">ElevenLLM.dev</a>
         <span class="edition">Field notes, in progress</span>
-        <button class="lock-toggle" id="lock-toggle" type="button">Unlock</button>
+        <button class="lock-toggle" id="lock-toggle" type="button">Admin</button>
       </header>
 
       <section class="hero" aria-labelledby="page-title">
@@ -881,7 +881,7 @@
       const PASSWORD_HASH = "cbcc9524dc76128fba1829ca3984d53177598e63842810f32feb2faa3fa7179e";
       // SHA-256 of the admin-only override password (works even when EDITING_ENABLED is false).
       // To change it: printf '%s' 'new-admin-password' | sha256sum
-      const ADMIN_PASSWORD_HASH = "16452cb5f75021e6e7dd81bf3d8c17985beecdb2140673359337e52246012931";
+      const ADMIN_PASSWORD_HASH = "724b4a329f694bd622ea7e0997756a02241d056c5280d8d814df3a10a566b90b";
       const unlockKey = "future-wife-unlocked";
       const adminUnlockKey = "future-wife-admin-unlocked";
       let unlocked = EDITING_ENABLED && localStorage.getItem(unlockKey) === PASSWORD_HASH;
@@ -910,8 +910,14 @@
         const canEdit = isEditingAllowed();
         document.body.classList.toggle("view-only", !EDITING_ENABLED);
         document.body.classList.toggle("locked", !canEdit);
-        lockToggle.hidden = !EDITING_ENABLED && !adminUnlocked;
-        lockToggle.textContent = adminUnlocked ? "Lock Admin" : canEdit ? "Lock" : "Unlock";
+        lockToggle.hidden = false;
+        lockToggle.textContent = adminUnlocked
+          ? "Lock Admin"
+          : !EDITING_ENABLED
+            ? "Admin"
+            : canEdit
+              ? "Lock"
+              : "Unlock";
         window.dispatchEvent(new CustomEvent("lockstatechange"));
       }
 
@@ -982,6 +988,7 @@
           return;
         }
         if (!EDITING_ENABLED) {
+          showGate("admin");
           return;
         }
         if (unlocked) {
@@ -994,11 +1001,6 @@
       });
 
       applyLockState();
-      if (new URLSearchParams(window.location.search).has("admin") && !adminUnlocked) {
-        showGate("admin");
-      } else if (EDITING_ENABLED && !unlocked && !adminUnlocked) {
-        showGate("public");
-      }
 
       // Firebase Realtime Database URL, e.g. "https://your-project-default-rtdb.firebaseio.com"
       const databaseURL = "https://wife-176ae-default-rtdb.firebaseio.com/";

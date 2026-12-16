@@ -519,9 +519,7 @@
 
       body.locked .add-card,
       body.locked .add-form,
-      body.locked .item-actions,
-      body.view-only .lock-toggle,
-      body.view-only .gate {
+      body.locked .item-actions {
         display: none !important;
       }
 
@@ -623,7 +621,7 @@
     <div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title" hidden>
       <form class="gate-card" id="gate-form">
         <h2 id="gate-title">Welcome</h2>
-        <p>Enter the password to make changes, or just look around.</p>
+        <p id="gate-subtitle">Enter the password to make changes, or just look around.</p>
         <label for="gate-password" class="sr-only">Password</label>
         <input id="gate-password" type="password" autocomplete="current-password" placeholder="Password" />
         <p class="gate-error" id="gate-error" role="alert"></p>
@@ -878,18 +876,28 @@
         requestAnimationFrame(frame);
       })();
 
-      // SHA-256 of the password. To change it: printf '%s' 'newpassword' | sha256sum
+      // SHA-256 of the shared password (used when EDITING_ENABLED is true).
+      // To change it: printf '%s' 'newpassword' | sha256sum
       const PASSWORD_HASH = "cbcc9524dc76128fba1829ca3984d53177598e63842810f32feb2faa3fa7179e";
+      // SHA-256 of the admin-only override password (works even when EDITING_ENABLED is false).
+      // To change it: printf '%s' 'new-admin-password' | sha256sum
+      const ADMIN_PASSWORD_HASH = "16452cb5f75021e6e7dd81bf3d8c17985beecdb2140673359337e52246012931";
       const unlockKey = "future-wife-unlocked";
+      const adminUnlockKey = "future-wife-admin-unlocked";
       let unlocked = EDITING_ENABLED && localStorage.getItem(unlockKey) === PASSWORD_HASH;
+      let adminUnlocked = Boolean(ADMIN_PASSWORD_HASH) && sessionStorage.getItem(adminUnlockKey) === ADMIN_PASSWORD_HASH;
       const gate = document.querySelector("#gate");
       const gateForm = document.querySelector("#gate-form");
+      const gateTitle = document.querySelector("#gate-title");
+      const gateSubtitle = document.querySelector("#gate-subtitle");
       const gatePassword = document.querySelector("#gate-password");
       const gateError = document.querySelector("#gate-error");
+      const gateSkip = document.querySelector("#gate-skip");
       const lockToggle = document.querySelector("#lock-toggle");
+      let gateMode = "public";
 
       function isEditingAllowed() {
-        return EDITING_ENABLED && unlocked;
+        return adminUnlocked || (EDITING_ENABLED && unlocked);
       }
 
       async function sha256(text) {
@@ -902,14 +910,23 @@
         const canEdit = isEditingAllowed();
         document.body.classList.toggle("view-only", !EDITING_ENABLED);
         document.body.classList.toggle("locked", !canEdit);
-        lockToggle.hidden = !EDITING_ENABLED;
-        lockToggle.textContent = canEdit ? "Lock" : "Unlock";
+        lockToggle.hidden = !EDITING_ENABLED && !adminUnlocked;
+        lockToggle.textContent = adminUnlocked ? "Lock Admin" : canEdit ? "Lock" : "Unlock";
+        window.dispatchEvent(new CustomEvent("lockstatechange"));
       }
 
-      function showGate() {
-        if (!EDITING_ENABLED) {
+      function showGate(mode = EDITING_ENABLED ? "public" : "admin") {
+        if (mode === "public" && !EDITING_ENABLED) {
           return;
         }
+        gateMode = mode;
+        const isAdminGate = mode === "admin";
+        gateTitle.textContent = isAdminGate ? "Admin Override" : "Welcome";
+        gateSubtitle.textContent = isAdminGate
+          ? "Enter the admin password to unlock editing."
+          : "Enter the password to make changes, or just look around.";
+        gatePassword.placeholder = isAdminGate ? "Admin password" : "Password";
+        gateSkip.textContent = isAdminGate ? "Cancel" : "Just look around";
         gateError.textContent = "";
         gatePassword.value = "";
         gate.hidden = false;
@@ -918,11 +935,13 @@
 
       gateForm.addEventListener("submit", async (event) => {
         event.preventDefault();
-        if (!EDITING_ENABLED) {
+        const digest = await sha256(gatePassword.value);
+        if (ADMIN_PASSWORD_HASH && digest === ADMIN_PASSWORD_HASH) {
+          adminUnlocked = true;
+          sessionStorage.setItem(adminUnlockKey, ADMIN_PASSWORD_HASH);
           gate.hidden = true;
-          return;
-        }
-        if ((await sha256(gatePassword.value)) === PASSWORD_HASH) {
+          applyLockState();
+        } else if (gateMode === "public" && EDITING_ENABLED && digest === PASSWORD_HASH) {
           unlocked = true;
           localStorage.setItem(unlockKey, PASSWORD_HASH);
           gate.hidden = true;
@@ -932,11 +951,36 @@
         }
       });
 
-      document.querySelector("#gate-skip").addEventListener("click", () => {
+      gateSkip.addEventListener("click", () => {
         gate.hidden = true;
       });
 
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !gate.hidden) {
+          gate.hidden = true;
+          return;
+        }
+        if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "e") {
+          event.preventDefault();
+          if (!adminUnlocked) {
+            showGate("admin");
+          }
+        }
+      });
+
+      document.querySelector(".footer").addEventListener("dblclick", () => {
+        if (!adminUnlocked) {
+          showGate("admin");
+        }
+      });
+
       lockToggle.addEventListener("click", () => {
+        if (adminUnlocked) {
+          adminUnlocked = false;
+          sessionStorage.removeItem(adminUnlockKey);
+          applyLockState();
+          return;
+        }
         if (!EDITING_ENABLED) {
           return;
         }
@@ -945,13 +989,15 @@
           localStorage.removeItem(unlockKey);
           applyLockState();
         } else {
-          showGate();
+          showGate("public");
         }
       });
 
       applyLockState();
-      if (EDITING_ENABLED && !unlocked) {
-        showGate();
+      if (new URLSearchParams(window.location.search).has("admin") && !adminUnlocked) {
+        showGate("admin");
+      } else if (EDITING_ENABLED && !unlocked && !adminUnlocked) {
+        showGate("public");
       }
 
       // Firebase Realtime Database URL, e.g. "https://your-project-default-rtdb.firebaseio.com"
@@ -1015,7 +1061,7 @@
 
       function renderDefaultActions(item, note) {
         const existingActions = item.querySelector(".item-actions");
-        if (!EDITING_ENABLED) {
+        if (!isEditingAllowed()) {
           existingActions?.remove();
           return;
         }
@@ -1054,6 +1100,7 @@
         input.className = "observation-edit-input";
         input.maxLength = 2000;
         input.rows = 1;
+        input.defaultValue = note.text;
         input.value = note.text;
         input.setAttribute("aria-label", `Edit note: ${note.text}`);
         text.replaceWith(input);
@@ -1232,7 +1279,7 @@
           body.append(time);
         }
 
-        if (EDITING_ENABLED) {
+        if (isEditingAllowed()) {
           const actions = document.createElement("div");
           actions.className = "item-actions";
 
@@ -1290,11 +1337,31 @@
         });
       }
 
-      Array.from(list.querySelectorAll("[data-default-note]")).forEach((item) => {
-        renderDefaultActions(item, {
-          id: item.dataset.defaultNote,
-          text: item.querySelector("p").textContent,
+      function renderAllDefaultActions() {
+        Array.from(list.querySelectorAll("[data-default-note]")).forEach((item) => {
+          let p = item.querySelector("p");
+          if (!p && !isEditingAllowed()) {
+            const editInput = item.querySelector(".observation-edit-input");
+            if (editInput) {
+              p = document.createElement("p");
+              p.textContent = editInput.defaultValue;
+              editInput.replaceWith(p);
+            }
+          }
+          if (!p) {
+            return;
+          }
+          renderDefaultActions(item, {
+            id: item.dataset.defaultNote,
+            text: p.textContent,
+          });
         });
+      }
+
+      renderAllDefaultActions();
+      window.addEventListener("lockstatechange", () => {
+        renderAllDefaultActions();
+        renderSavedNotes();
       });
 
       updateCount();
@@ -1436,7 +1503,7 @@
             const text = document.createElement("p");
             text.textContent = entry.text;
             appendEntryTimestamp(text, entry);
-            if (EDITING_ENABLED) {
+            if (isEditingAllowed()) {
               const actions = document.createElement("div");
               actions.className = "item-actions";
               const edit = document.createElement("button");
@@ -1545,7 +1612,7 @@
             const text = document.createElement("p");
             text.textContent = entry.text;
             appendEntryTimestamp(text, entry);
-            if (EDITING_ENABLED) {
+            if (isEditingAllowed()) {
               const actions = document.createElement("div");
               actions.className = "item-actions";
               const edit = document.createElement("button");
@@ -1704,7 +1771,7 @@
           const text = document.createElement("p");
           text.textContent = ev.text;
 
-          if (EDITING_ENABLED) {
+          if (isEditingAllowed()) {
             const actions = document.createElement("div");
             actions.className = "item-actions";
             const edit = document.createElement("button");
@@ -1793,6 +1860,11 @@
         setInterval(() => {
           if (!viewCalendar.hidden && !document.hidden) loadEvents();
         }, 15000);
+        window.addEventListener("lockstatechange", () => {
+          renderAdored();
+          renderWanted();
+          render();
+        });
         render();
       })();
     </script>

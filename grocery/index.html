@@ -207,7 +207,7 @@
 
     async function loadList() {
       try {
-        const response = await fetch("./curated.md");
+        const response = await fetch("/grocery/curated.md");
         if (!response.ok) throw new Error(`Could not load curated.md (${response.status}).`);
         const markdown = await response.text();
         items = [...markdown.matchAll(/^\s*[-*]\s+\[([ xX])\]\s+(.+?)\s*$/gm)]

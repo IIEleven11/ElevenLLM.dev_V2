@@ -324,7 +324,41 @@
 
       .add-form {
         display: flex;
+        flex-wrap: wrap;
         gap: 10px;
+      }
+
+      .photo-choice {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 100%;
+        color: var(--muted);
+        font: 11px/1.5 "Courier New", monospace;
+      }
+
+      .photo-choice label {
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .photo-choice input:focus-visible + label {
+        outline: 2px solid var(--violet);
+        outline-offset: 3px;
+      }
+
+      .photo-choice span {
+        overflow-wrap: anywhere;
+      }
+
+      .add-form .photo-clear {
+        padding: 2px 0;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
       }
 
       .add-form input,
@@ -767,6 +801,7 @@
             autocomplete="off"
             required
           ></textarea>
+          <div class="photo-choice"><input class="sr-only" id="note-photo" type="file" accept="image/*" /><label for="note-photo">+ Photo</label><span></span><button class="photo-clear" type="button" aria-label="Clear selected photo" hidden>Clear</button></div>
           <button type="submit">Add</button>
         </form>
         <p class="status" id="status" role="status" aria-live="polite"></p>
@@ -790,6 +825,7 @@
           <form class="add-form" id="cal-form">
             <label for="cal-input" class="sr-only">Something significant that happened on this day</label>
             <textarea id="cal-input" maxlength="2000" rows="1" placeholder="What happened on this day?" autocomplete="off" required></textarea>
+            <div class="photo-choice"><input class="sr-only" id="cal-photo" type="file" accept="image/*" /><label for="cal-photo">+ Photo</label><span></span><button class="photo-clear" type="button" aria-label="Clear selected photo" hidden>Clear</button></div>
             <button type="submit">Add</button>
           </form>
           <p class="status" id="cal-status" role="status" aria-live="polite"></p>
@@ -808,6 +844,7 @@
           <form class="add-form" id="adored-form">
             <label for="adored-input" class="sr-only">Something adored</label>
             <textarea id="adored-input" maxlength="2000" rows="1" placeholder="..." autocomplete="off" required></textarea>
+            <div class="photo-choice"><input class="sr-only" id="adored-photo" type="file" accept="image/*" /><label for="adored-photo">+ Photo</label><span></span><button class="photo-clear" type="button" aria-label="Clear selected photo" hidden>Clear</button></div>
             <button type="submit">Add</button>
           </form>
           <p class="status" id="adored-status" role="status" aria-live="polite"></p>
@@ -826,6 +863,7 @@
           <form class="add-form" id="wanted-form">
             <label for="wanted-input" class="sr-only">Something wanted</label>
             <textarea id="wanted-input" maxlength="2000" rows="1" placeholder="..." autocomplete="off" required></textarea>
+            <div class="photo-choice"><input class="sr-only" id="wanted-photo" type="file" accept="image/*" /><label for="wanted-photo">+ Photo</label><span></span><button class="photo-clear" type="button" aria-label="Clear selected photo" hidden>Clear</button></div>
             <button type="submit">Add</button>
           </form>
           <p class="status" id="wanted-status" role="status" aria-live="polite"></p>
@@ -834,7 +872,6 @@
 
       <footer class="footer">I will win.</footer>
     </main>
-    <input id="photo-picker" type="file" accept="image/*" multiple hidden />
     <dialog class="photo-viewer" id="photo-viewer" aria-label="Photo">
       <form method="dialog">
         <button aria-label="Close photo"><img alt="" /></button>
@@ -1077,11 +1114,9 @@
 
       // Photos are stored apart from entries so polling only downloads the small index.
       const MAX_PHOTO_EDGE = 1280;
-      const photoPicker = document.querySelector("#photo-picker");
       const photoViewer = document.querySelector("#photo-viewer");
       const photoData = new Map();
       let photoIndex = {};
-      let photoTarget = null;
 
       function loadPhoto(id) {
         if (!photoData.has(id)) {
@@ -1160,7 +1195,7 @@
           return;
         }
         existing?.remove();
-        if (!ids.length && !canEdit) {
+        if (!ids.length) {
           return;
         }
 
@@ -1169,17 +1204,6 @@
         photos.dataset.signature = signature;
         ids.forEach((id) => photos.append(renderPhoto(key, id, canEdit)));
 
-        if (canEdit) {
-          const add = document.createElement("button");
-          add.type = "button";
-          add.className = "item-action";
-          add.textContent = "+ Photo";
-          add.addEventListener("click", () => {
-            photoTarget = { key, button: add };
-            photoPicker.click();
-          });
-          photos.append(add);
-        }
         item.append(photos);
       }
 
@@ -1218,30 +1242,68 @@
         }
       }
 
-      photoPicker.addEventListener("change", async () => {
-        const files = Array.from(photoPicker.files);
-        photoPicker.value = "";
-        if (!files.length || !photoTarget) {
-          return;
-        }
-        const { key, button } = photoTarget;
-        button.disabled = true;
-        button.textContent = "Uploading…";
-        try {
-          for (const file of files) {
-            const data = await compressPhoto(file);
-            const { name } = await api("image_data", { method: "POST", body: JSON.stringify(data) });
-            await api(`image_index/${key}/${name}`, { method: "PUT", body: "true" });
-            photoData.set(name, Promise.resolve(data));
-            photoIndex[key] = { ...photoIndex[key], [name]: true };
-          }
-          button.textContent = "+ Photo";
-        } catch {
-          button.textContent = "Couldn't add, try again";
-        }
-        button.disabled = false;
-        renderAllPhotos();
+      document.querySelectorAll(".photo-choice input").forEach((picker) => {
+        const clear = picker.parentElement.querySelector(".photo-clear");
+        picker.addEventListener("change", () => {
+          picker.parentElement.querySelector("span").textContent = picker.files[0]?.name || "";
+          clear.hidden = !picker.files.length;
+        });
+        clear.addEventListener("click", () => {
+          picker.value = "";
+          picker.dispatchEvent(new Event("change"));
+        });
       });
+
+      async function createEntry(collection, entry, entryForm) {
+        const picker = entryForm.querySelector('input[type="file"]');
+        const submit = entryForm.querySelector('button[type="submit"]');
+        const textInput = entryForm.querySelector("textarea");
+        const clear = entryForm.querySelector(".photo-clear");
+        const file = picker.files[0];
+        let photoId;
+        let data;
+        submit.disabled = true;
+        picker.disabled = true;
+        textInput.disabled = true;
+        clear.disabled = true;
+        try {
+          if (file) {
+            data = await compressPhoto(file);
+            const photo = await api("image_data", { method: "POST", body: JSON.stringify(data) });
+            photoId = photo.name;
+          }
+          let result;
+          try {
+            result = await api(collection, {
+              method: "POST",
+              body: JSON.stringify({ ...entry, createdAt: { ".sv": "timestamp" } }),
+            });
+          } catch (error) {
+            if (photoId) api(`image_data/${photoId}`, { method: "DELETE" }).catch(() => {});
+            throw error;
+          }
+          let photoFailed = false;
+          if (photoId) {
+            const key = `${collection}_${result.name}`;
+            try {
+              await api(`image_index/${key}/${photoId}`, { method: "PUT", body: "true" });
+              photoData.set(photoId, Promise.resolve(data));
+              photoIndex[key] = { ...photoIndex[key], [photoId]: true };
+            } catch {
+              photoFailed = true;
+              api(`image_data/${photoId}`, { method: "DELETE" }).catch(() => {});
+            }
+          }
+          picker.value = "";
+          picker.dispatchEvent(new Event("change"));
+          return { id: result.name, ...entry, createdAt: Date.now(), photoFailed };
+        } finally {
+          submit.disabled = false;
+          picker.disabled = false;
+          textInput.disabled = false;
+          clear.disabled = false;
+        }
+      }
 
       function announce(message) {
         status.textContent = message;
@@ -1621,7 +1683,7 @@
 
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
-        if (!isEditingAllowed()) {
+        if (!isEditingAllowed() || form.querySelector('button[type="submit"]').disabled) {
           return;
         }
         const note = input.value.trim();
@@ -1632,17 +1694,13 @@
         }
 
         try {
-          const result = await api("notes", {
-            method: "POST",
-            body: JSON.stringify({ text: note, createdAt: { ".sv": "timestamp" } }),
-          });
-          const created = await api(`notes/${result.name}`);
-          savedNotes.push({ id: result.name, ...parseNote(created) });
+          const created = await createEntry("notes", { text: note }, form);
+          savedNotes.push(created);
           renderSavedNotes();
           updateCount();
           input.value = "";
           input.dispatchEvent(new Event("input"));
-          announce("Added to the list.");
+          announce(created.photoFailed ? "Note added, but the photo could not be saved." : "Added to the list.");
         } catch {
           announce("Could not save the note. It was not added; try again.");
         }
@@ -1795,7 +1853,7 @@
 
         adoredForm.addEventListener("submit", async (event) => {
           event.preventDefault();
-          if (!isEditingAllowed()) {
+          if (!isEditingAllowed() || adoredForm.querySelector('button[type="submit"]').disabled) {
             return;
           }
           const text = adoredInput.value.trim();
@@ -1803,16 +1861,12 @@
             return;
           }
           try {
-            const result = await api("adored", {
-              method: "POST",
-              body: JSON.stringify({ text, createdAt: { ".sv": "timestamp" } }),
-            });
-            const created = await api(`adored/${result.name}`);
-            adored.push({ id: result.name, ...created });
+            const created = await createEntry("adored", { text }, adoredForm);
+            adored.push(created);
             adoredInput.value = "";
             adoredInput.dispatchEvent(new Event("input"));
             renderAdored();
-            adoredSay("Added.");
+            adoredSay(created.photoFailed ? "Entry added, but the photo could not be saved." : "Added.");
           } catch {
             adoredSay("Could not save it. Try again.");
           }
@@ -1907,7 +1961,7 @@
 
         wantedForm.addEventListener("submit", async (event) => {
           event.preventDefault();
-          if (!isEditingAllowed()) {
+          if (!isEditingAllowed() || wantedForm.querySelector('button[type="submit"]').disabled) {
             return;
           }
           const text = wantedInput.value.trim();
@@ -1917,16 +1971,12 @@
             return;
           }
           try {
-            const result = await api("wanted", {
-              method: "POST",
-              body: JSON.stringify({ text, createdAt: { ".sv": "timestamp" } }),
-            });
-            const created = await api(`wanted/${result.name}`);
-            wanted.push({ id: result.name, ...created });
+            const created = await createEntry("wanted", { text }, wantedForm);
+            wanted.push(created);
             wantedInput.value = "";
             wantedInput.dispatchEvent(new Event("input"));
             renderWanted();
-            wantedSay("Added.");
+            wantedSay(created.photoFailed ? "Entry added, but the photo could not be saved." : "Added.");
           } catch {
             wantedSay("Could not save the entry. It was not added; try again.");
           }
@@ -2087,7 +2137,7 @@
 
         calForm.addEventListener("submit", async (event) => {
           event.preventDefault();
-          if (!isEditingAllowed()) {
+          if (!isEditingAllowed() || calForm.querySelector('button[type="submit"]').disabled) {
             return;
           }
           const text = calInput.value.trim();
@@ -2096,16 +2146,12 @@
             return;
           }
           try {
-            const result = await api("events", {
-              method: "POST",
-              body: JSON.stringify({ date: selected, text, createdAt: { ".sv": "timestamp" } }),
-            });
-            const created = await api(`events/${result.name}`);
-            events.push({ id: result.name, ...created });
+            const created = await createEntry("events", { date: selected, text }, calForm);
+            events.push(created);
             calInput.value = "";
             calInput.dispatchEvent(new Event("input"));
             render();
-            say("Added to the calendar.");
+            say(created.photoFailed ? "Event added, but the photo could not be saved." : "Added to the calendar.");
           } catch {
             say("Could not save the event. It was not added; try again.");
           }

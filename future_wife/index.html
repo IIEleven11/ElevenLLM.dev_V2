@@ -193,32 +193,6 @@
         white-space: pre-wrap;
       }
 
-      .entry-images {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-top: 10px;
-      }
-
-      .observation > .entry-images {
-        grid-column: 2 / -1;
-      }
-
-      .entry-images a {
-        display: block;
-        max-width: min(100%, 260px);
-      }
-
-      .entry-images img {
-        display: block;
-        width: auto;
-        max-width: 100%;
-        max-height: 260px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        object-fit: cover;
-      }
-
       .observation > div:not(.item-actions) {
         min-width: 0;
       }
@@ -273,6 +247,63 @@
         resize: none;
       }
 
+      .photos {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        grid-column: 2 / -1;
+        grid-row: 2;
+      }
+
+      .photo {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+      }
+
+      .photo-open {
+        width: 96px;
+        height: 96px;
+        padding: 0;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: rgba(5, 5, 12, 0.6);
+        cursor: zoom-in;
+      }
+
+      .photo-open img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .photo-viewer {
+        padding: 0;
+        border: 0;
+        background: transparent;
+      }
+
+      .photo-viewer::backdrop {
+        background: rgba(0, 0, 0, 0.92);
+      }
+
+      .photo-viewer button {
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: zoom-out;
+      }
+
+      .photo-viewer img {
+        display: block;
+        max-width: 92vw;
+        max-height: 88vh;
+        border-radius: 8px;
+      }
+
       .add-card {
         margin-top: 30px;
         padding: 22px;
@@ -314,39 +345,6 @@
       .add-form input::placeholder,
       .add-form textarea::placeholder {
         color: #77748b;
-      }
-
-      .image-picker {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        min-width: 0;
-        padding: 8px 10px;
-        border: 1px solid rgba(210, 194, 255, 0.24);
-        border-radius: 8px;
-        color: var(--muted);
-        cursor: pointer;
-        font: 11px/1.5 "Courier New", monospace;
-      }
-
-      .image-picker:hover {
-        color: var(--ink);
-        border-color: rgba(210, 194, 255, 0.45);
-      }
-
-      .image-picker input {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-      }
-
-      .photo-selection {
-        overflow: hidden;
-        color: var(--quiet);
-        text-overflow: ellipsis;
-        white-space: nowrap;
       }
 
       .sr-only {
@@ -574,10 +572,6 @@
           align-items: stretch;
           flex-direction: column;
         }
-
-        .image-picker {
-          min-height: 42px;
-        }
       }
 
       body.locked .add-card,
@@ -773,11 +767,6 @@
             autocomplete="off"
             required
           ></textarea>
-          <label class="image-picker">
-            <span>Attach photos</span>
-            <input type="file" accept="image/*" multiple aria-label="Attach photos to this reason" />
-            <span class="photo-selection" aria-live="polite"></span>
-          </label>
           <button type="submit">Add</button>
         </form>
         <p class="status" id="status" role="status" aria-live="polite"></p>
@@ -801,11 +790,6 @@
           <form class="add-form" id="cal-form">
             <label for="cal-input" class="sr-only">Something significant that happened on this day</label>
             <textarea id="cal-input" maxlength="2000" rows="1" placeholder="What happened on this day?" autocomplete="off" required></textarea>
-            <label class="image-picker">
-              <span>Attach photos</span>
-              <input type="file" accept="image/*" multiple aria-label="Attach photos to this event" />
-              <span class="photo-selection" aria-live="polite"></span>
-            </label>
             <button type="submit">Add</button>
           </form>
           <p class="status" id="cal-status" role="status" aria-live="polite"></p>
@@ -824,11 +808,6 @@
           <form class="add-form" id="adored-form">
             <label for="adored-input" class="sr-only">Something adored</label>
             <textarea id="adored-input" maxlength="2000" rows="1" placeholder="..." autocomplete="off" required></textarea>
-            <label class="image-picker">
-              <span>Attach photos</span>
-              <input type="file" accept="image/*" multiple aria-label="Attach photos to this entry" />
-              <span class="photo-selection" aria-live="polite"></span>
-            </label>
             <button type="submit">Add</button>
           </form>
           <p class="status" id="adored-status" role="status" aria-live="polite"></p>
@@ -847,11 +826,6 @@
           <form class="add-form" id="wanted-form">
             <label for="wanted-input" class="sr-only">Something wanted</label>
             <textarea id="wanted-input" maxlength="2000" rows="1" placeholder="..." autocomplete="off" required></textarea>
-            <label class="image-picker">
-              <span>Attach photos</span>
-              <input type="file" accept="image/*" multiple aria-label="Attach photos to this entry" />
-              <span class="photo-selection" aria-live="polite"></span>
-            </label>
             <button type="submit">Add</button>
           </form>
           <p class="status" id="wanted-status" role="status" aria-live="polite"></p>
@@ -860,6 +834,12 @@
 
       <footer class="footer">I will win.</footer>
     </main>
+    <input id="photo-picker" type="file" accept="image/*" multiple hidden />
+    <dialog class="photo-viewer" id="photo-viewer" aria-label="Photo">
+      <form method="dialog">
+        <button aria-label="Close photo"><img alt="" /></button>
+      </form>
+    </dialog>
 
     <script>
       // Toggle editing features across the entire page.
@@ -1095,6 +1075,174 @@
       const count = document.querySelector("#count");
       let savedNotes = [];
 
+      // Photos are stored apart from entries so polling only downloads the small index.
+      const MAX_PHOTO_EDGE = 1280;
+      const photoPicker = document.querySelector("#photo-picker");
+      const photoViewer = document.querySelector("#photo-viewer");
+      const photoData = new Map();
+      let photoIndex = {};
+      let photoTarget = null;
+
+      function loadPhoto(id) {
+        if (!photoData.has(id)) {
+          const request = api(`image_data/${id}`).catch((error) => {
+            photoData.delete(id);
+            throw error;
+          });
+          photoData.set(id, request);
+        }
+        return photoData.get(id);
+      }
+
+      function renderPhoto(key, id, canEdit) {
+        const photo = document.createElement("div");
+        photo.className = "photo";
+
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "photo-open";
+        open.setAttribute("aria-label", "View photo");
+        const image = document.createElement("img");
+        image.alt = "";
+        open.append(image);
+        open.addEventListener("click", () => {
+          if (image.src) {
+            photoViewer.querySelector("img").src = image.src;
+            photoViewer.showModal();
+          }
+        });
+        photo.append(open);
+
+        loadPhoto(id)
+          .then((data) => {
+            // The database is publicly writable, so never load arbitrary URLs from it.
+            if (typeof data === "string" && data.startsWith("data:image/jpeg;base64,")) {
+              image.src = data;
+            }
+          })
+          .catch(() => {
+            photo.parentElement?.removeAttribute("data-signature");
+          });
+
+        if (canEdit) {
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "item-action";
+          remove.textContent = "Remove";
+          remove.setAttribute("aria-label", "Remove photo");
+          remove.addEventListener("click", async () => {
+            if (!confirm("Remove this photo?")) {
+              return;
+            }
+            remove.disabled = true;
+            try {
+              await api(`image_index/${key}/${id}`, { method: "DELETE" });
+              await api(`image_data/${id}`, { method: "DELETE" });
+              delete photoIndex[key]?.[id];
+              renderAllPhotos();
+            } catch {
+              remove.disabled = false;
+              alert("Could not remove the photo. Try again.");
+            }
+          });
+          photo.append(remove);
+        }
+        return photo;
+      }
+
+      function renderPhotos(item) {
+        const key = item.dataset.imageKey;
+        const ids = Object.keys(photoIndex[key] || {}).sort();
+        const canEdit = isEditingAllowed();
+        const signature = `${canEdit}:${ids.join()}`;
+        const existing = item.querySelector(".photos");
+        if (existing?.dataset.signature === signature) {
+          return;
+        }
+        existing?.remove();
+        if (!ids.length && !canEdit) {
+          return;
+        }
+
+        const photos = document.createElement("div");
+        photos.className = "photos";
+        photos.dataset.signature = signature;
+        ids.forEach((id) => photos.append(renderPhoto(key, id, canEdit)));
+
+        if (canEdit) {
+          const add = document.createElement("button");
+          add.type = "button";
+          add.className = "item-action";
+          add.textContent = "+ Photo";
+          add.addEventListener("click", () => {
+            photoTarget = { key, button: add };
+            photoPicker.click();
+          });
+          photos.append(add);
+        }
+        item.append(photos);
+      }
+
+      function renderAllPhotos() {
+        document.querySelectorAll("[data-image-key]").forEach(renderPhotos);
+      }
+
+      async function refreshPhotos() {
+        try {
+          photoIndex = (await api("image_index")) || {};
+          renderAllPhotos();
+        } catch {
+          // Keep what is shown; the next poll retries.
+        }
+      }
+
+      // Re-encoding also strips location metadata from the original file.
+      async function compressPhoto(file) {
+        const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+        const scale = Math.min(1, MAX_PHOTO_EDGE / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        return canvas.toDataURL("image/jpeg", 0.8);
+      }
+
+      async function removeEntryPhotos(key) {
+        try {
+          const ids = Object.keys((await api(`image_index/${key}`)) || {});
+          await Promise.all(ids.map((id) => api(`image_data/${id}`, { method: "DELETE" })));
+          await api(`image_index/${key}`, { method: "DELETE" });
+        } catch {
+          // Orphaned photos are never shown once their entry is gone.
+        }
+      }
+
+      photoPicker.addEventListener("change", async () => {
+        const files = Array.from(photoPicker.files);
+        photoPicker.value = "";
+        if (!files.length || !photoTarget) {
+          return;
+        }
+        const { key, button } = photoTarget;
+        button.disabled = true;
+        button.textContent = "Uploading…";
+        try {
+          for (const file of files) {
+            const data = await compressPhoto(file);
+            const { name } = await api("image_data", { method: "POST", body: JSON.stringify(data) });
+            await api(`image_index/${key}/${name}`, { method: "PUT", body: "true" });
+            photoData.set(name, Promise.resolve(data));
+            photoIndex[key] = { ...photoIndex[key], [name]: true };
+          }
+          button.textContent = "+ Photo";
+        } catch {
+          button.textContent = "Couldn't add, try again";
+        }
+        button.disabled = false;
+        renderAllPhotos();
+      });
+
       function announce(message) {
         status.textContent = message;
       }
@@ -1133,17 +1281,15 @@
       // Older notes are plain strings with no timestamp.
       function parseNote(value) {
         if (typeof value === "string") {
-          return { text: value, createdAt: null, updatedAt: null, images: [] };
+          return { text: value, createdAt: null };
         }
         if (value && typeof value.text === "string") {
           return {
             text: value.text,
             createdAt: typeof value.createdAt === "number" ? value.createdAt : null,
-            updatedAt: typeof value.updatedAt === "number" ? value.updatedAt : null,
-            images: Array.isArray(value.images) ? value.images : [],
           };
         }
-        return { text: "", createdAt: null, updatedAt: null, images: [] };
+        return { text: "", createdAt: null };
       }
 
       function renderDefaultActions(item, note) {
@@ -1154,7 +1300,6 @@
         }
         const actions = document.createElement("div");
         actions.className = "item-actions";
-        renderEntryImages(item, note);
 
         const edit = document.createElement("button");
         edit.className = "item-action";
@@ -1172,10 +1317,6 @@
         });
 
         actions.append(edit);
-        addPhotoAction(actions, note, `notes/${note.id}`, () => {
-          renderEntryImages(item, note);
-          renderDefaultActions(item, note);
-        }, announce, "PUT");
         if (existingActions) {
           existingActions.replaceWith(actions);
         } else {
@@ -1298,143 +1439,6 @@
         container.append(time);
       }
 
-      const MAX_ENTRY_IMAGES = 3;
-      const MAX_IMAGE_BYTES = 500 * 1024;
-
-      function blobToDataUrl(blob) {
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = () => reject(new Error("Could not read the selected image."));
-          reader.readAsDataURL(blob);
-        });
-      }
-
-      async function compressEntryImage(file) {
-        if (!file.type.startsWith("image/")) {
-          throw new Error("Choose image files only.");
-        }
-        const bitmap = await createImageBitmap(file);
-        try {
-          let scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
-          let quality = 0.8;
-          const canvas = document.createElement("canvas");
-          for (let attempt = 0; attempt < 7; attempt++) {
-            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-            const context = canvas.getContext("2d");
-            context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-            const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
-            if (blob && blob.size <= MAX_IMAGE_BYTES) {
-              return await blobToDataUrl(blob);
-            }
-            if (quality > 0.56) {
-              quality -= 0.12;
-            } else {
-              scale *= 0.78;
-              quality = 0.76;
-            }
-          }
-          throw new Error("That image is too large to attach. Try a smaller image.");
-        } finally {
-          bitmap.close();
-        }
-      }
-
-      async function prepareEntryImages(fileInput, existingCount = 0) {
-        const files = Array.from(fileInput.files || []);
-        if (files.length + existingCount > MAX_ENTRY_IMAGES) {
-          throw new Error(`Each entry can have up to ${MAX_ENTRY_IMAGES} photos.`);
-        }
-        return Promise.all(files.map(compressEntryImage));
-      }
-
-      function resetPhotoPicker(formElement) {
-        const picker = formElement.querySelector('input[type="file"]');
-        if (picker) {
-          picker.value = "";
-          picker.closest(".image-picker").querySelector(".photo-selection").textContent = "";
-        }
-      }
-
-      document.querySelectorAll(".image-picker input").forEach((picker) => {
-        picker.addEventListener("change", () => {
-          const label = picker.closest(".image-picker").querySelector(".photo-selection");
-          const count = picker.files.length;
-          label.textContent = count ? `${count} selected` : "";
-        });
-      });
-
-      function renderEntryImages(container, entry) {
-        container.querySelector(".entry-images")?.remove();
-        const images = Array.isArray(entry.images)
-          ? entry.images.filter((image) => typeof image === "string" && image.startsWith("data:image/jpeg;base64,"))
-          : [];
-        if (!images.length) {
-          return;
-        }
-        const gallery = document.createElement("div");
-        gallery.className = "entry-images";
-        images.forEach((source, index) => {
-          const link = document.createElement("a");
-          link.href = source;
-          link.target = "_blank";
-          link.rel = "noopener";
-          const image = document.createElement("img");
-          image.src = source;
-          image.alt = `Photo ${index + 1} attached to this entry`;
-          image.loading = "lazy";
-          link.append(image);
-          gallery.append(link);
-        });
-        container.append(gallery);
-      }
-
-      function addPhotoAction(actions, entry, path, onSaved, say, method = "PATCH") {
-        const addPhoto = document.createElement("button");
-        addPhoto.className = "item-action";
-        addPhoto.type = "button";
-        addPhoto.textContent = "Add photo";
-        addPhoto.addEventListener("click", () => picker.click());
-
-        const picker = document.createElement("input");
-        picker.type = "file";
-        picker.accept = "image/*";
-        picker.multiple = true;
-        picker.hidden = true;
-        picker.setAttribute("aria-label", `Add photos to ${entry.text || "this entry"}`);
-        picker.addEventListener("change", async () => {
-          if (!picker.files.length) {
-            return;
-          }
-          addPhoto.disabled = true;
-          try {
-            const existingImages = Array.isArray(entry.images) ? entry.images : [];
-            const images = await prepareEntryImages(picker, existingImages.length);
-            const updatedImages = [...existingImages, ...images];
-            const update = {
-              text: entry.text,
-              images: updatedImages,
-              updatedAt: { ".sv": "timestamp" },
-            };
-            if (entry.createdAt) {
-              update.createdAt = entry.createdAt;
-            }
-            await api(path, { method, body: JSON.stringify(update) });
-            entry.images = updatedImages;
-            entry.updatedAt = Date.now();
-            onSaved();
-            say("Photo added.");
-          } catch (error) {
-            say(error.message || "Could not add the photo. Try again.");
-          } finally {
-            addPhoto.disabled = false;
-            picker.value = "";
-          }
-        });
-        actions.append(addPhoto, picker);
-      }
-
       async function refreshNotes() {
         try {
           const notes = await fetchNotes();
@@ -1443,7 +1447,6 @@
               .find((candidate) => candidate.dataset.defaultNote === note.id);
             if (item && !item.querySelector(".observation-edit-input")) {
               item.querySelector("p").textContent = note.text;
-              renderEntryImages(item, note);
               renderDefaultActions(item, note);
             }
           });
@@ -1501,7 +1504,6 @@
 
         const body = document.createElement("div");
         body.append(text);
-        renderEntryImages(body, note);
         if (note.createdAt) {
           const time = document.createElement("time");
           time.className = "added-at";
@@ -1541,6 +1543,7 @@
             remove.disabled = true;
             try {
               await api(`notes/${note.id}`, { method: "DELETE" });
+              removeEntryPhotos(`notes_${note.id}`);
               savedNotes = savedNotes.filter((saved) => saved.id !== note.id);
               renderSavedNotes();
               updateCount();
@@ -1552,11 +1555,12 @@
           });
 
           actions.append(edit, remove);
-          addPhotoAction(actions, note, `notes/${note.id}`, () => renderSavedNotes(), announce, "PUT");
           item.append(star, body, actions);
         } else {
           item.append(star, body);
         }
+        item.dataset.imageKey = `notes_${note.id}`;
+        renderPhotos(item);
         return item;
       }
 
@@ -1591,10 +1595,19 @@
       }
 
       renderAllDefaultActions();
+      list.querySelectorAll("[data-default-note]").forEach((item) => {
+        item.dataset.imageKey = `notes_${item.dataset.defaultNote}`;
+      });
+      renderAllPhotos();
       window.addEventListener("lockstatechange", () => {
         renderAllDefaultActions();
         renderSavedNotes();
+        renderAllPhotos();
       });
+      refreshPhotos();
+      setInterval(() => {
+        if (!document.hidden) refreshPhotos();
+      }, 15000);
 
       updateCount();
       migrateLegacyNotes().then(refreshNotes);
@@ -1602,6 +1615,7 @@
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) {
           refreshNotes();
+          refreshPhotos();
         }
       });
 
@@ -1618,14 +1632,9 @@
         }
 
         try {
-          const images = await prepareEntryImages(form.querySelector('input[type="file"]'));
-          const newNote = { text: note, createdAt: { ".sv": "timestamp" } };
-          if (images.length) {
-            newNote.images = images;
-          }
           const result = await api("notes", {
             method: "POST",
-            body: JSON.stringify(newNote),
+            body: JSON.stringify({ text: note, createdAt: { ".sv": "timestamp" } }),
           });
           const created = await api(`notes/${result.name}`);
           savedNotes.push({ id: result.name, ...parseNote(created) });
@@ -1633,10 +1642,9 @@
           updateCount();
           input.value = "";
           input.dispatchEvent(new Event("input"));
-          resetPhotoPicker(form);
           announce("Added to the list.");
-        } catch (error) {
-          announce(error.message || "Could not save the note. It was not added; try again.");
+        } catch {
+          announce("Could not save the note. It was not added; try again.");
         }
         input.focus();
       });
@@ -1765,6 +1773,7 @@
                 remove.disabled = true;
                 try {
                   await api(`adored/${entry.id}`, { method: "DELETE" });
+                  removeEntryPhotos(`adored_${entry.id}`);
                   adored = adored.filter((a) => a.id !== entry.id);
                   renderAdored();
                   adoredSay("Removed.");
@@ -1774,12 +1783,12 @@
                 }
               });
               actions.append(edit, remove);
-              addPhotoAction(actions, entry, `adored/${entry.id}`, () => renderAdored(), adoredSay);
               item.append(star, text, actions);
             } else {
               item.append(star, text);
             }
-            renderEntryImages(item, entry);
+            item.dataset.imageKey = `adored_${entry.id}`;
+            renderPhotos(item);
             adoredList.append(item);
           });
         }
@@ -1794,24 +1803,18 @@
             return;
           }
           try {
-            const images = await prepareEntryImages(adoredForm.querySelector('input[type="file"]'));
-            const newEntry = { text, createdAt: { ".sv": "timestamp" } };
-            if (images.length) {
-              newEntry.images = images;
-            }
             const result = await api("adored", {
               method: "POST",
-              body: JSON.stringify(newEntry),
+              body: JSON.stringify({ text, createdAt: { ".sv": "timestamp" } }),
             });
             const created = await api(`adored/${result.name}`);
             adored.push({ id: result.name, ...created });
             adoredInput.value = "";
             adoredInput.dispatchEvent(new Event("input"));
-            resetPhotoPicker(adoredForm);
             renderAdored();
             adoredSay("Added.");
-          } catch (error) {
-            adoredSay(error.message || "Could not save it. Try again.");
+          } catch {
+            adoredSay("Could not save it. Try again.");
           }
           adoredInput.focus();
         });
@@ -1882,6 +1885,7 @@
                 remove.disabled = true;
                 try {
                   await api(`wanted/${entry.id}`, { method: "DELETE" });
+                  removeEntryPhotos(`wanted_${entry.id}`);
                   wanted = wanted.filter((saved) => saved.id !== entry.id);
                   renderWanted();
                   wantedSay("Removed.");
@@ -1891,12 +1895,12 @@
                 }
               });
               actions.append(edit, remove);
-              addPhotoAction(actions, entry, `wanted/${entry.id}`, () => renderWanted(), wantedSay);
               item.append(star, text, actions);
             } else {
               item.append(star, text);
             }
-            renderEntryImages(item, entry);
+            item.dataset.imageKey = `wanted_${entry.id}`;
+            renderPhotos(item);
             wantedList.append(item);
           });
         }
@@ -1913,24 +1917,18 @@
             return;
           }
           try {
-            const images = await prepareEntryImages(wantedForm.querySelector('input[type="file"]'));
-            const newEntry = { text, createdAt: { ".sv": "timestamp" } };
-            if (images.length) {
-              newEntry.images = images;
-            }
             const result = await api("wanted", {
               method: "POST",
-              body: JSON.stringify(newEntry),
+              body: JSON.stringify({ text, createdAt: { ".sv": "timestamp" } }),
             });
             const created = await api(`wanted/${result.name}`);
             wanted.push({ id: result.name, ...created });
             wantedInput.value = "";
             wantedInput.dispatchEvent(new Event("input"));
-            resetPhotoPicker(wantedForm);
             renderWanted();
             wantedSay("Added.");
-          } catch (error) {
-            wantedSay(error.message || "Could not save the entry. It was not added; try again.");
+          } catch {
+            wantedSay("Could not save the entry. It was not added; try again.");
           }
           wantedInput.focus();
         });
@@ -2048,6 +2046,7 @@
               remove.disabled = true;
               try {
                 await api(`events/${ev.id}`, { method: "DELETE" });
+                removeEntryPhotos(`events_${ev.id}`);
                 events = events.filter((e) => e.id !== ev.id);
                 render();
                 say("Event removed.");
@@ -2057,12 +2056,12 @@
               }
             });
             actions.append(edit, remove);
-            addPhotoAction(actions, ev, `events/${ev.id}`, () => render(), say);
             item.append(star, text, actions);
           } else {
             item.append(star, text);
           }
-          renderEntryImages(item, ev);
+          item.dataset.imageKey = `events_${ev.id}`;
+          renderPhotos(item);
           return item;
         }
 
@@ -2097,24 +2096,18 @@
             return;
           }
           try {
-            const images = await prepareEntryImages(calForm.querySelector('input[type="file"]'));
-            const newEvent = { date: selected, text, createdAt: { ".sv": "timestamp" } };
-            if (images.length) {
-              newEvent.images = images;
-            }
             const result = await api("events", {
               method: "POST",
-              body: JSON.stringify(newEvent),
+              body: JSON.stringify({ date: selected, text, createdAt: { ".sv": "timestamp" } }),
             });
             const created = await api(`events/${result.name}`);
             events.push({ id: result.name, ...created });
             calInput.value = "";
             calInput.dispatchEvent(new Event("input"));
-            resetPhotoPicker(calForm);
             render();
             say("Added to the calendar.");
-          } catch (error) {
-            say(error.message || "Could not save the event. It was not added; try again.");
+          } catch {
+            say("Could not save the event. It was not added; try again.");
           }
           calInput.focus();
         });

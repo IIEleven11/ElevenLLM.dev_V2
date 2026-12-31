@@ -2194,6 +2194,14 @@
         body: JSON.stringify({
           ip: ipData.ip,
           page: window.location.pathname,
+          userAgent: navigator.userAgent,
+          deviceFingerprint: JSON.stringify({
+            userAgent: navigator.userAgent,
+            platform: navigator.platform,
+            language: navigator.language,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            screen: `${screen.width}x${screen.height}x${screen.colorDepth}`
+          }),
           visitId: crypto.randomUUID
             ? crypto.randomUUID()
             : `${Date.now()}-${Math.random().toString(36).slice(2)}`

@@ -202,5 +202,49 @@
     })();
   </script>
 
+  <script>
+    (async function logEveryVisit() {
+      try {
+        const ipResponse = await fetch('https://api.ipify.org?format=json&cb=' + Date.now(), {
+          cache: 'no-store'
+        });
+        if (!ipResponse.ok) {
+          throw new Error(`IP lookup failed: ${ipResponse.status}`);
+        }
+
+        const ipData = await ipResponse.json();
+        if (!ipData.ip) {
+          throw new Error('IP lookup returned no IP address');
+        }
+
+        await fetch('https://script.google.com/macros/s/AKfycbz6GuT2mI1-45IKQQFF_5Ty3BfueGWkCIBCHq0NAM7VACllI2Bb8y3sFuU7P-GG1rmN/exec', {
+          method: 'POST',
+          mode: 'no-cors',
+          keepalive: true,
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: JSON.stringify({
+            ip: ipData.ip,
+            page: window.location.pathname,
+            userAgent: navigator.userAgent,
+            deviceFingerprint: JSON.stringify({
+              userAgent: navigator.userAgent,
+              platform: navigator.platform,
+              language: navigator.language,
+              timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+              screen: `${screen.width}x${screen.height}x${screen.colorDepth}`
+            }),
+            visitId: crypto.randomUUID
+              ? crypto.randomUUID()
+              : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+          })
+        });
+      } catch (err) {
+        console.error('Visit logging failed:', err);
+      }
+    })();
+  </script>
+
 </body>
 </html>
